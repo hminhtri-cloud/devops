@@ -1,0 +1,120 @@
+pipeline {
+  agent any
+  options {
+    skipDefaultCheckout(true)
+    disableConcurrentBuilds()
+    timeout(time: 45, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '10'))
+  }
+  parameters {
+    booleanParam(name: 'LOCAL_SOURCE', defaultValue: true, description: 'Copy source from /lab-source read-only mount; no Git repository needed.')
+    booleanParam(name: 'DEPLOY_K8S', defaultValue: true, description: 'Deploy to a configured Kubernetes cluster after the Sonar quality gate.')
+    booleanParam(name: 'PUSH_IMAGES', defaultValue: false, description: 'Enable for remote clusters; Docker Desktop can use locally built images.')
+    string(name: 'IMAGE_PREFIX', defaultValue: 'nt548-lab2', description: 'Local prefix or registry/namespace, without trailing slash.')
+    string(name: 'REGISTRY_HOST', defaultValue: 'docker.io', description: 'Registry login host when PUSH_IMAGES=true.')
+  }
+  environment {
+    CI_NETWORK = 'nt548-lab2-ci'
+    K8S_NAMESPACE = 'nt548-lab2'
+  }
+  stages {
+    stage('Source') {
+      steps {
+        deleteDir()
+        script {
+          if (params.LOCAL_SOURCE) {
+            sh '''#!/usr/bin/env bash
+set -euo pipefail
+tar -C /lab-source --exclude='.venv*' --exclude='.local' --exclude='.terraform' \
+  --exclude='*.tfstate*' --exclude='*.tfplan' --exclude='node_modules' \
+  --exclude='reports' --exclude='coverage' --exclude='.scannerwork' -cf - . | tar -xf -
+'''
+          } else {
+            checkout scm
+          }
+          env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT ? env.GIT_COMMIT.take(12) : 'local'}"
+        }
+        sh 'python3 scripts/render_k8s.py --image-prefix "$IMAGE_PREFIX" --tag "$IMAGE_TAG"'
+      }
+    }
+    stage('Unit and service integration tests') {
+      steps {
+        dir('microservices') {
+          sh 'npm ci && npm run test:coverage'
+        }
+      }
+    }
+    stage('SonarQube analysis') {
+      steps {
+        withSonarQubeEnv('sonarqube') {
+          sh '''#!/usr/bin/env bash
+set -euo pipefail
+export SONAR_TOKEN="$SONAR_AUTH_TOKEN"
+# Docker cp streams source via the daemon API; no host/workspace bind-path mismatch.
+SCANNER=$(docker create --platform linux/amd64 --network "$CI_NETWORK" \
+  -e SONAR_HOST_URL -e SONAR_TOKEN sonarsource/sonar-scanner-cli:11)
+trap 'docker rm -f "$SCANNER" >/dev/null' EXIT
+docker cp microservices/. "$SCANNER:/usr/src"
+docker start -a "$SCANNER"
+mkdir -p microservices/.scannerwork
+docker cp "$SCANNER:/usr/src/.scannerwork/." microservices/.scannerwork/
+'''
+        }
+      }
+    }
+    stage('Quality gate') {
+      steps {
+        timeout(time: 10, unit: 'MINUTES') {
+          waitForQualityGate abortPipeline: true
+        }
+      }
+    }
+    stage('Build Docker images') {
+      steps {
+        sh '''#!/usr/bin/env bash
+set -euo pipefail
+docker build -t "$IMAGE_PREFIX/catalog:$IMAGE_TAG" -f microservices/catalog/Dockerfile microservices
+docker build -t "$IMAGE_PREFIX/orders:$IMAGE_TAG" -f microservices/orders/Dockerfile microservices
+'''
+      }
+    }
+    stage('Push images') {
+      when { expression { params.PUSH_IMAGES } }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'docker-registry', usernameVariable: 'REGISTRY_USER', passwordVariable: 'REGISTRY_PASSWORD')]) {
+          sh '''#!/usr/bin/env bash
+set -euo pipefail
+printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" --username "$REGISTRY_USER" --password-stdin
+trap 'docker logout "$REGISTRY_HOST" >/dev/null' EXIT
+docker push "$IMAGE_PREFIX/catalog:$IMAGE_TAG"
+docker push "$IMAGE_PREFIX/orders:$IMAGE_TAG"
+'''
+        }
+      }
+    }
+    stage('Deploy Kubernetes and smoke test') {
+      when { expression { params.DEPLOY_K8S } }
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig-lab2', variable: 'KUBECONFIG')]) {
+          sh '''#!/usr/bin/env bash
+set -euo pipefail
+kubectl apply -f reports/k8s-rendered.json
+kubectl -n "$K8S_NAMESPACE" rollout status deployment/catalog --timeout=180s
+kubectl -n "$K8S_NAMESPACE" rollout status deployment/orders --timeout=180s
+kubectl -n "$K8S_NAMESPACE" get deployment,pod,service -o wide > reports/kubernetes-resources.txt
+kubectl -n "$K8S_NAMESPACE" port-forward service/orders 18080:8080 > reports/port-forward.log 2>&1 &
+PF_PID=$!
+trap 'kill "$PF_PID" 2>/dev/null || :' EXIT
+APP_URL=http://127.0.0.1:18080 SMOKE_REPORT=reports/k8s-smoke.json node scripts/smoke.mjs
+'''
+        }
+      }
+    }
+  }
+  post {
+    always {
+      junit testResults: 'microservices/reports/unit.xml', allowEmptyResults: true
+      archiveArtifacts artifacts: 'reports/**,microservices/reports/**,microservices/coverage/**', allowEmptyArchive: true
+    }
+  }
+}

@@ -1,0 +1,4 @@
+region     = "us-west-2"
+project    = "nt548-lab2-tf"
+admin_cidr = "203.0.113.10/32" # replace with actual workstation public IPv4
+public_key = "ssh-ed25519 REPLACE_WITH_YOUR_PUBLIC_KEY"

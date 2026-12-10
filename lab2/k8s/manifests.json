@@ -1,0 +1,35 @@
+{
+  "apiVersion": "v1", "kind": "List", "items": [
+    {"apiVersion":"v1","kind":"Namespace","metadata":{"name":"nt548-lab2","labels":{"pod-security.kubernetes.io/enforce":"restricted","pod-security.kubernetes.io/enforce-version":"latest"}}},
+    {
+      "apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"catalog","namespace":"nt548-lab2"},
+      "spec":{"replicas":2,"selector":{"matchLabels":{"app":"catalog"}},"template":{
+        "metadata":{"labels":{"app":"catalog"}},
+        "spec":{"automountServiceAccountToken":false,"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"runAsGroup":1000,"seccompProfile":{"type":"RuntimeDefault"}},
+          "containers":[{"name":"catalog","image":"nt548-lab2/catalog:dev","imagePullPolicy":"IfNotPresent","ports":[{"name":"http","containerPort":8080}],
+            "resources":{"requests":{"cpu":"50m","memory":"64Mi"},"limits":{"cpu":"250m","memory":"128Mi"}},
+            "securityContext":{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}},
+            "readinessProbe":{"httpGet":{"path":"/ready","port":"http"},"initialDelaySeconds":3,"periodSeconds":5},
+            "livenessProbe":{"httpGet":{"path":"/health","port":"http"},"initialDelaySeconds":10,"periodSeconds":10}
+          }]
+        }
+      }}
+    },
+    {"apiVersion":"v1","kind":"Service","metadata":{"name":"catalog","namespace":"nt548-lab2"},"spec":{"type":"ClusterIP","selector":{"app":"catalog"},"ports":[{"name":"http","port":8080,"targetPort":"http"}]}},
+    {
+      "apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"orders","namespace":"nt548-lab2"},
+      "spec":{"replicas":2,"selector":{"matchLabels":{"app":"orders"}},"template":{
+        "metadata":{"labels":{"app":"orders"}},
+        "spec":{"automountServiceAccountToken":false,"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"runAsGroup":1000,"seccompProfile":{"type":"RuntimeDefault"}},
+          "containers":[{"name":"orders","image":"nt548-lab2/orders:dev","imagePullPolicy":"IfNotPresent","ports":[{"name":"http","containerPort":8080}],"env":[{"name":"CATALOG_URL","value":"http://catalog:8080"}],
+            "resources":{"requests":{"cpu":"50m","memory":"64Mi"},"limits":{"cpu":"250m","memory":"128Mi"}},
+            "securityContext":{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}},
+            "readinessProbe":{"httpGet":{"path":"/ready","port":"http"},"initialDelaySeconds":3,"periodSeconds":5},
+            "livenessProbe":{"httpGet":{"path":"/health","port":"http"},"initialDelaySeconds":10,"periodSeconds":10}
+          }]
+        }
+      }}
+    },
+    {"apiVersion":"v1","kind":"Service","metadata":{"name":"orders","namespace":"nt548-lab2"},"spec":{"type":"ClusterIP","selector":{"app":"orders"},"ports":[{"name":"http","port":8080,"targetPort":"http"}]}}
+  ]
+}

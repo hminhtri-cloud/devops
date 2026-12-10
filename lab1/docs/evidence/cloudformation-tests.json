@@ -1,0 +1,377 @@
+{
+  "timestamp": "2026-12-09T16:29:57.204635+00:00",
+  "implementation": "CloudFormation",
+  "ssh_executed": true,
+  "results": [
+    {
+      "test": "VPC available with correct CIDR",
+      "passed": true,
+      "actual": "10.0.0.0/16"
+    },
+    {
+      "test": "Public subnet CIDR, VPC and public-IP setting",
+      "passed": true,
+      "actual": {
+        "CidrBlock": "10.0.1.0/24",
+        "VpcId": "vpc-07bfcb65cf4b84f26",
+        "MapPublicIpOnLaunch": true
+      }
+    },
+    {
+      "test": "Private subnet CIDR, VPC and public-IP setting",
+      "passed": true,
+      "actual": {
+        "CidrBlock": "10.0.2.0/24",
+        "VpcId": "vpc-07bfcb65cf4b84f26",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    {
+      "test": "IGW attached to lab VPC",
+      "passed": true,
+      "actual": [
+        {
+          "State": "available",
+          "VpcId": "vpc-07bfcb65cf4b84f26"
+        }
+      ]
+    },
+    {
+      "test": "Public NAT available with EIP in public subnet",
+      "passed": true,
+      "actual": {
+        "State": "available",
+        "SubnetId": "subnet-01661ecde23b052f2",
+        "NatGatewayAddresses": [
+          {
+            "AllocationId": "eipalloc-089422dc5f9e7f99d",
+            "NetworkInterfaceId": "eni-04baf054f0aaccf52",
+            "PrivateIp": "10.0.1.55",
+            "PublicIp": "44.225.227.23",
+            "AssociationId": "eipassoc-0319b665f9fc6537d",
+            "IsPrimary": true,
+            "Status": "succeeded"
+          }
+        ]
+      }
+    },
+    {
+      "test": "Public route and explicit subnet association",
+      "passed": true,
+      "actual": {
+        "Routes": [
+          {
+            "DestinationCidrBlock": "10.0.0.0/16",
+            "GatewayId": "local",
+            "Origin": "CreateRouteTable",
+            "State": "active"
+          },
+          {
+            "DestinationCidrBlock": "0.0.0.0/0",
+            "GatewayId": "igw-0bc7ae80b370dca20",
+            "Origin": "CreateRoute",
+            "State": "active"
+          }
+        ],
+        "Associations": [
+          {
+            "Main": false,
+            "RouteTableAssociationId": "rtbassoc-0ec73bc384d9a39f3",
+            "RouteTableId": "rtb-0a0c8a909a18c6b95",
+            "SubnetId": "subnet-01661ecde23b052f2",
+            "AssociationState": {
+              "State": "associated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "test": "Private route and explicit subnet association",
+      "passed": true,
+      "actual": {
+        "Routes": [
+          {
+            "DestinationCidrBlock": "10.0.0.0/16",
+            "GatewayId": "local",
+            "Origin": "CreateRouteTable",
+            "State": "active"
+          },
+          {
+            "DestinationCidrBlock": "0.0.0.0/0",
+            "NatGatewayId": "nat-0f67e4082195cf502",
+            "Origin": "CreateRoute",
+            "State": "active"
+          }
+        ],
+        "Associations": [
+          {
+            "Main": false,
+            "RouteTableAssociationId": "rtbassoc-0b622229584b52bb6",
+            "RouteTableId": "rtb-013a1b0aece50416d",
+            "SubnetId": "subnet-0457c26fe0bb8f52e",
+            "AssociationState": {
+              "State": "associated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "test": "Public SG exact SSH restriction",
+      "passed": true,
+      "actual": [
+        {
+          "IpProtocol": "tcp",
+          "FromPort": 22,
+          "ToPort": 22,
+          "UserIdGroupPairs": [],
+          "IpRanges": [
+            {
+              "Description": "Administrator only",
+              "CidrIp": "171.250.165.57/32"
+            }
+          ],
+          "Ipv6Ranges": [],
+          "PrefixListIds": []
+        }
+      ]
+    },
+    {
+      "test": "Public SG allows outbound Internet",
+      "passed": true,
+      "actual": [
+        {
+          "IpProtocol": "-1",
+          "UserIdGroupPairs": [],
+          "IpRanges": [
+            {
+              "Description": "Lab Internet and private SSH",
+              "CidrIp": "0.0.0.0/0"
+            }
+          ],
+          "Ipv6Ranges": [],
+          "PrefixListIds": []
+        }
+      ]
+    },
+    {
+      "test": "Private SG exact SSH restriction",
+      "passed": true,
+      "actual": [
+        {
+          "IpProtocol": "tcp",
+          "FromPort": 22,
+          "ToPort": 22,
+          "UserIdGroupPairs": [
+            {
+              "Description": "Bastion only",
+              "UserId": "884159967574",
+              "GroupId": "sg-0d50f14ed20ee2217"
+            }
+          ],
+          "IpRanges": [],
+          "Ipv6Ranges": [],
+          "PrefixListIds": []
+        }
+      ]
+    },
+    {
+      "test": "Private SG allows outbound Internet",
+      "passed": true,
+      "actual": [
+        {
+          "IpProtocol": "-1",
+          "UserIdGroupPairs": [],
+          "IpRanges": [
+            {
+              "Description": "Outbound Internet via NAT",
+              "CidrIp": "0.0.0.0/0"
+            }
+          ],
+          "Ipv6Ranges": [],
+          "PrefixListIds": []
+        }
+      ]
+    },
+    {
+      "test": "VPC default SG exists",
+      "passed": true,
+      "actual": "sg-0774e346be074bbbf"
+    },
+    {
+      "test": "Public EC2 state, subnet, SG and public IP",
+      "passed": true,
+      "actual": {
+        "state": "running",
+        "subnet": "subnet-01661ecde23b052f2",
+        "groups": [
+          {
+            "GroupId": "sg-0d50f14ed20ee2217",
+            "GroupName": "nt548-lab1-cfn-Security-1J7IN65B73KNG-PublicSg-sS4Fji4x8aeP"
+          }
+        ],
+        "public_ip": "35.94.58.98"
+      }
+    },
+    {
+      "test": "Public EC2 IMDSv2",
+      "passed": true,
+      "actual": {
+        "State": "applied",
+        "HttpTokens": "required",
+        "HttpPutResponseHopLimit": 2,
+        "HttpEndpoint": "enabled",
+        "HttpProtocolIpv6": "disabled",
+        "InstanceMetadataTags": "disabled"
+      }
+    },
+    {
+      "test": "Public EC2 system/instance status checks",
+      "passed": true,
+      "actual": {
+        "AvailabilityZone": "us-west-2a",
+        "AvailabilityZoneId": "usw2-az1",
+        "Operator": {
+          "Managed": false,
+          "HiddenByDefault": false
+        },
+        "InstanceId": "i-02558266a1ef8e20e",
+        "InstanceState": {
+          "Code": 16,
+          "Name": "running"
+        },
+        "InstanceStatus": {
+          "Details": [
+            {
+              "Name": "reachability",
+              "Status": "passed"
+            }
+          ],
+          "Status": "ok"
+        },
+        "SystemStatus": {
+          "Details": [
+            {
+              "Name": "reachability",
+              "Status": "passed"
+            }
+          ],
+          "Status": "ok"
+        },
+        "AttachedEbsStatus": {
+          "Details": [
+            {
+              "Name": "reachability",
+              "Status": "passed"
+            }
+          ],
+          "Status": "ok"
+        }
+      }
+    },
+    {
+      "test": "Private EC2 state, subnet, SG and public IP",
+      "passed": true,
+      "actual": {
+        "state": "running",
+        "subnet": "subnet-0457c26fe0bb8f52e",
+        "groups": [
+          {
+            "GroupId": "sg-02e37700961c565c8",
+            "GroupName": "nt548-lab1-cfn-Security-1J7IN65B73KNG-PrivateSg-X0cwKlwqBtqN"
+          }
+        ],
+        "public_ip": null
+      }
+    },
+    {
+      "test": "Private EC2 IMDSv2",
+      "passed": true,
+      "actual": {
+        "State": "applied",
+        "HttpTokens": "required",
+        "HttpPutResponseHopLimit": 2,
+        "HttpEndpoint": "enabled",
+        "HttpProtocolIpv6": "disabled",
+        "InstanceMetadataTags": "disabled"
+      }
+    },
+    {
+      "test": "Private EC2 system/instance status checks",
+      "passed": true,
+      "actual": {
+        "AvailabilityZone": "us-west-2a",
+        "AvailabilityZoneId": "usw2-az1",
+        "Operator": {
+          "Managed": false,
+          "HiddenByDefault": false
+        },
+        "InstanceId": "i-0c04341b8efbf513f",
+        "InstanceState": {
+          "Code": 16,
+          "Name": "running"
+        },
+        "InstanceStatus": {
+          "Details": [
+            {
+              "Name": "reachability",
+              "Status": "passed"
+            }
+          ],
+          "Status": "ok"
+        },
+        "SystemStatus": {
+          "Details": [
+            {
+              "Name": "reachability",
+              "Status": "passed"
+            }
+          ],
+          "Status": "ok"
+        },
+        "AttachedEbsStatus": {
+          "Details": [
+            {
+              "Name": "reachability",
+              "Status": "passed"
+            }
+          ],
+          "Status": "ok"
+        }
+      }
+    },
+    {
+      "test": "All EC2 EBS volumes encrypted",
+      "passed": true,
+      "actual": [
+        {
+          "VolumeId": "vol-041e82adac661491c",
+          "Encrypted": true
+        },
+        {
+          "VolumeId": "vol-06fff6f98bb6d171a",
+          "Encrypted": true
+        }
+      ]
+    },
+    {
+      "test": "Public EC2 SSH",
+      "passed": true,
+      "actual": "public-ssh-ok",
+      "stderr": "Warning: Permanently added '35.94.58.98' (ED25519) to the list of known hosts."
+    },
+    {
+      "test": "Private EC2 SSH through bastion",
+      "passed": true,
+      "actual": "private-ssh-ok",
+      "stderr": "Warning: Permanently added '10.0.2.199' (ED25519) to the list of known hosts."
+    },
+    {
+      "test": "Private HTTPS egress uses NAT EIP",
+      "passed": true,
+      "actual": "44.225.227.23",
+      "stderr": ""
+    }
+  ]
+}

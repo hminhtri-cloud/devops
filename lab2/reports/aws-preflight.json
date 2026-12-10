@@ -1,0 +1,22 @@
+{
+  "region": "us-west-2",
+  "environment": "AWS Academy / voclabs",
+  "observations": [
+    {"operation": "sts:GetCallerIdentity", "status": "SUCCESS"},
+    {"operation": "iam:ListRoles", "status": "SUCCESS", "roleCount": 18},
+    {"operation": "codecommit:ListRepositories", "status": "SUCCESS", "repositoryCount": 0},
+    {"operation": "codebuild:ListProjects", "status": "SUCCESS", "projectCount": 0},
+    {"operation": "codepipeline:ListPipelines", "status": "SUCCESS", "pipelineCount": 0},
+    {"operation": "iam:CreateRole", "status": "DENIED", "errorCode": "AccessDenied", "reason": "No identity-based policy allows iam:CreateRole for dedicated nt548-lab2-codebuild role"},
+    {"operation": "codecommit:CreateRepository", "status": "DENIED", "errorCode": "AccessDeniedException", "reason": "No identity-based policy allows codecommit:CreateRepository for nt548-lab2-infra"}
+  ],
+  "labRoleTrust": {
+    "allowsCloudFormation": true,
+    "allowsCodeBuild": false,
+    "allowsCodePipeline": false
+  },
+  "policyVisibility": "PARTIAL: IAM policy details for voclabs include explicit-deny responses; no claim of complete policy evaluation",
+  "hostedPipeline": "BLOCKED: cannot create CodeCommit repository or required service roles",
+  "githubActions": "NOT_EXECUTED: user requested local source only; no repository created, no commit or push",
+  "taskcatIntegration": "NOT_EXECUTED: source-local scope; Taskcat lint checked separately, not a stack create/delete result"
+}

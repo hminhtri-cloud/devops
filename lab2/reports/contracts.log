@@ -1,0 +1,11 @@
+test_build_deploy_artifact_contract (test_contracts.Contracts.test_build_deploy_artifact_contract) ... ok
+test_cfn_security_and_routing (test_contracts.Contracts.test_cfn_security_and_routing) ... ok
+test_kubernetes_service_selectors_and_container_security (test_contracts.Contracts.test_kubernetes_service_selectors_and_container_security) ... ok
+test_parameter_generator_rejects_private_keys_and_non_host_cidr_inputs (test_contracts.Contracts.test_parameter_generator_rejects_private_keys_and_non_host_cidr_inputs) ... ok
+test_sibling_module_security_group_attachments (test_contracts.Contracts.test_sibling_module_security_group_attachments) ... ok
+test_workflow_does_not_deploy_prs_and_persists_state (test_contracts.Contracts.test_workflow_does_not_deploy_prs_and_persists_state) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.027s
+
+OK

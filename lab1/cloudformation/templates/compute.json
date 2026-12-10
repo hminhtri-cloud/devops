@@ -1,0 +1,48 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Lab compute: two encrypted AL2023 instances with IMDSv2; only bastion receives public IPv4.",
+  "Metadata": {"AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@3"}},
+  "Parameters": {
+    "PublicSubnetId": {"Type": "AWS::EC2::Subnet::Id"}, "PrivateSubnetId": {"Type": "AWS::EC2::Subnet::Id"},
+    "PublicSgId": {"Type": "AWS::EC2::SecurityGroup::Id"}, "PrivateSgId": {"Type": "AWS::EC2::SecurityGroup::Id"},
+    "PublicKey": {"Type": "String", "AllowedPattern": "^ssh-ed25519 .+$"},
+    "InstanceType": {"Type": "String", "AllowedValues": ["t3.micro", "t2.micro"]}, "AmiId": {"Type": "AWS::EC2::Image::Id"}
+  },
+  "Resources": {
+    "KeyPair": {
+      "Type": "AWS::EC2::KeyPair",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Import public key; private key stays on workstation", "must": ["Never embed or generate private key in template"]}},
+      "Properties": {"KeyName": {"Fn::Sub": "${AWS::StackName}-ssh"}, "PublicKeyMaterial": {"Ref": "PublicKey"}}
+    },
+    "PublicInstance": {
+      "Type": "AWS::EC2::Instance",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "SSH bastion, no additional IAM role needed", "must": ["Public IP; PublicSg only; encrypted root and IMDSv2"]}},
+      "Properties": {
+        "ImageId": {"Ref": "AmiId"}, "InstanceType": {"Ref": "InstanceType"}, "KeyName": {"Ref": "KeyPair"},
+        "NetworkInterfaces": [{"DeviceIndex": "0", "AssociatePublicIpAddress": true, "SubnetId": {"Ref": "PublicSubnetId"}, "GroupSet": [{"Ref": "PublicSgId"}]}],
+        "MetadataOptions": {"HttpEndpoint": "enabled", "HttpTokens": "required"},
+        "BlockDeviceMappings": [{"DeviceName": "/dev/xvda", "Ebs": {"VolumeSize": 8, "VolumeType": "gp3", "Encrypted": true, "DeleteOnTermination": true}}],
+        "CreditSpecification": {"CPUCredits": "standard"},
+        "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-public-ec2"}}]
+      }
+    },
+    "PrivateInstance": {
+      "Type": "AWS::EC2::Instance",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Demonstrate bastion SSH and NAT egress", "must": ["No public IP; PrivateSg only; encrypted root and IMDSv2"]}},
+      "Properties": {
+        "ImageId": {"Ref": "AmiId"}, "InstanceType": {"Ref": "InstanceType"}, "KeyName": {"Ref": "KeyPair"},
+        "NetworkInterfaces": [{"DeviceIndex": "0", "AssociatePublicIpAddress": false, "SubnetId": {"Ref": "PrivateSubnetId"}, "GroupSet": [{"Ref": "PrivateSgId"}]}],
+        "MetadataOptions": {"HttpEndpoint": "enabled", "HttpTokens": "required"},
+        "BlockDeviceMappings": [{"DeviceName": "/dev/xvda", "Ebs": {"VolumeSize": 8, "VolumeType": "gp3", "Encrypted": true, "DeleteOnTermination": true}}],
+        "CreditSpecification": {"CPUCredits": "standard"},
+        "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-private-ec2"}}]
+      }
+    }
+  },
+  "Outputs": {
+    "PublicInstanceId": {"Description": "Bastion ID", "Value": {"Ref": "PublicInstance"}},
+    "PrivateInstanceId": {"Description": "Private host ID", "Value": {"Ref": "PrivateInstance"}},
+    "PublicIp": {"Description": "Bastion public IPv4", "Value": {"Fn::GetAtt": ["PublicInstance", "PublicIp"]}},
+    "PrivateIp": {"Description": "Private host IPv4", "Value": {"Fn::GetAtt": ["PrivateInstance", "PrivateIp"]}}
+  }
+}

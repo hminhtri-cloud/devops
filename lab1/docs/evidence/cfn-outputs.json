@@ -1,0 +1,17 @@
+{
+  "AdminCidr": "171.250.165.57/32",
+  "DefaultSgId": "sg-0774e346be074bbbf",
+  "InternetGatewayId": "igw-0bc7ae80b370dca20",
+  "NatGatewayId": "nat-0f67e4082195cf502",
+  "PrivateInstanceId": "i-0c04341b8efbf513f",
+  "PrivateIp": "10.0.2.199",
+  "PrivateRouteTableId": "rtb-013a1b0aece50416d",
+  "PrivateSgId": "sg-02e37700961c565c8",
+  "PrivateSubnetId": "subnet-0457c26fe0bb8f52e",
+  "PublicInstanceId": "i-02558266a1ef8e20e",
+  "PublicIp": "35.94.58.98",
+  "PublicRouteTableId": "rtb-0a0c8a909a18c6b95",
+  "PublicSgId": "sg-0d50f14ed20ee2217",
+  "PublicSubnetId": "subnet-01661ecde23b052f2",
+  "VpcId": "vpc-07bfcb65cf4b84f26"
+}

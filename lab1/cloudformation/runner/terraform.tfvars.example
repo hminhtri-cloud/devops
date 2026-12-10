@@ -1,0 +1,2 @@
+region = "us-west-2"
+template_bucket = "YOUR-PRIVATE-TEMPLATE-BUCKET-IN-US-WEST-2"

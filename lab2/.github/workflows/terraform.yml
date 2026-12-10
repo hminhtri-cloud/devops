@@ -1,0 +1,114 @@
+name: Lab2 Question1 - Terraform and Checkov
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Terraform operation using the SAME persistent S3 state
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+
+permissions:
+  contents: read
+
+# One shared state: serialize push/manual/deletion; never cancel a running apply.
+concurrency:
+  group: nt548-lab2-terraform-state
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-west-2' }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false
+      - run: python -m pip install -r requirements-ci.txt
+      - run: terraform -chdir=terraform fmt -check -recursive
+      - run: terraform -chdir=terraform init -backend=false -input=false
+      - run: terraform -chdir=terraform validate
+      - run: python scripts/scan_terraform.py
+      - run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Save Checkov evidence even when the security gate fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkov-${{ github.run_id }}
+          path: reports/checkov.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  deploy:
+    needs: validate
+    # PRs never receive AWS credentials. Deployment must be enabled in repo vars.
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      vars.ENABLE_AWS_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      TF_VAR_region: ${{ vars.AWS_REGION || 'us-west-2' }}
+      TF_VAR_availability_zone: ${{ vars.AVAILABILITY_ZONE || 'us-west-2a' }}
+      TF_VAR_admin_cidr: ${{ vars.ADMIN_CIDR }}
+      TF_VAR_public_key: ${{ vars.SSH_PUBLIC_KEY }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false
+      - name: Validate required repository variables
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$TF_STATE_BUCKET"
+          test -n "$TF_VAR_admin_cidr"
+          test -n "$TF_VAR_public_key"
+      - name: AWS Academy temporary credentials (all three fields required)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Initialize encrypted and locked shared state
+        shell: bash
+        run: |
+          set -euo pipefail
+          terraform -chdir=terraform init -input=false \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=nt548/lab2/terraform.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+      - name: Plan exact requested operation
+        env:
+          OPERATION: ${{ inputs.operation || 'apply' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$OPERATION" in
+            destroy) terraform -chdir=terraform plan -destroy -lock-timeout=5m -out=lab2.tfplan ;;
+            plan|apply) terraform -chdir=terraform plan -lock-timeout=5m -out=lab2.tfplan ;;
+            *) exit 2 ;;
+          esac
+      - name: Apply only the saved plan
+        if: github.event_name == 'push' || inputs.operation == 'apply' || inputs.operation == 'destroy'
+        run: terraform -chdir=terraform apply -lock-timeout=5m -input=false lab2.tfplan
+      # State and binary plans are deliberately not uploaded as GitHub artifacts.

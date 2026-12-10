@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-12-09T18:04:52.164796+00:00",
+  "checks": [
+    {
+      "check": "terraform-fmt",
+      "passed": true,
+      "log": "reports/terraform-fmt.log"
+    },
+    {
+      "check": "terraform-validate",
+      "passed": true,
+      "log": "reports/terraform-validate.log"
+    },
+    {
+      "check": "checkov",
+      "passed": true,
+      "log": "reports/checkov.log"
+    },
+    {
+      "check": "cfn-lint",
+      "passed": true,
+      "log": "reports/cfn-lint.log"
+    },
+    {
+      "check": "taskcat-lint",
+      "passed": true,
+      "log": "reports/taskcat-lint.log"
+    },
+    {
+      "check": "contracts",
+      "passed": true,
+      "log": "reports/contracts.log"
+    },
+    {
+      "check": "microservices",
+      "passed": true,
+      "log": "reports/microservices.log"
+    },
+    {
+      "check": "ci-compose",
+      "passed": true,
+      "log": "reports/ci-compose.log"
+    },
+    {
+      "check": "app-compose",
+      "passed": true,
+      "log": "reports/app-compose.log"
+    },
+    {
+      "check": "actionlint",
+      "passed": true,
+      "log": "reports/actionlint.log"
+    },
+    {
+      "check": "kubeconform",
+      "passed": true,
+      "log": "reports/kubeconform.log"
+    },
+    {
+      "check": "security-gate-negative-fixture",
+      "passed": true,
+      "log": "reports/checkov-negative.json"
+    }
+  ]
+}

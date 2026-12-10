@@ -1,0 +1,31 @@
+name: nt548-lab2-ci
+services:
+  jenkins:
+    build: {context: ./jenkins}
+    container_name: nt548-lab2-jenkins
+    ports: ['127.0.0.1:18090:8080']
+    group_add: ['${DOCKER_GID:-0}']
+    environment:
+      JAVA_OPTS: -Djava.awt.headless=true
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ..:/lab-source:ro
+    networks: [ci]
+  sonarqube:
+    image: sonarqube:community
+    ports: ['127.0.0.1:19000:9000']
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: 'true'
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+    networks: [ci]
+networks:
+  ci: {name: nt548-lab2-ci}
+volumes:
+  jenkins_home:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:

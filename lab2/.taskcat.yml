@@ -1,0 +1,12 @@
+project:
+  name: nt548-lab2
+  regions: [us-west-2]
+  s3_regional_buckets: true
+  s3_object_acl: bucket-owner-full-control
+  parameters:
+    AdminCidr: 203.0.113.10/32
+    PublicKey: ssh-ed25519 REPLACE_WITH_REAL_PUBLIC_KEY
+tests:
+  infrastructure:
+    template: cloudformation/infra.yaml
+    stack_name_prefix: tcat-nt548-lab2

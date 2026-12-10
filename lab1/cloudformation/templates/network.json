@@ -1,0 +1,46 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Lab network: one AZ with public bastion/NAT and isolated private subnet; single NAT minimizes lab cost, not production HA.",
+  "Metadata": {"AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@3"}},
+  "Resources": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Independent address space for lab", "must": ["Subnets must be disjoint and inside VPC"]}},
+      "Properties": {"CidrBlock": "10.0.0.0/16", "EnableDnsSupport": true, "EnableDnsHostnames": true, "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-vpc"}}]}
+    },
+    "PublicSubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Bastion and NAT Internet-facing segment", "must": ["Explicit association to IGW route table"]}},
+      "Properties": {"VpcId": {"Ref": "Vpc"}, "CidrBlock": "10.0.1.0/24", "AvailabilityZone": {"Fn::Select": [0, {"Fn::GetAZs": ""}]}, "MapPublicIpOnLaunch": true, "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-public"}}]}
+    },
+    "PrivateSubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Outbound-only Internet through NAT", "must": ["No public IP auto-assignment; same AZ as NAT for lab"]}},
+      "Properties": {"VpcId": {"Ref": "Vpc"}, "CidrBlock": "10.0.2.0/24", "AvailabilityZone": {"Fn::Select": [0, {"Fn::GetAZs": ""}]}, "MapPublicIpOnLaunch": false, "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-private"}}]}
+    },
+    "Igw": {"Type": "AWS::EC2::InternetGateway", "Properties": {"Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-igw"}}]}},
+    "IgwAttachment": {"Type": "AWS::EC2::VPCGatewayAttachment", "Properties": {"VpcId": {"Ref": "Vpc"}, "InternetGatewayId": {"Ref": "Igw"}}},
+    "NatEip": {"Type": "AWS::EC2::EIP", "DependsOn": "IgwAttachment", "Properties": {"Domain": "vpc"}},
+    "Nat": {
+      "Type": "AWS::EC2::NatGateway", "DependsOn": "IgwAttachment",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Permit private outbound traffic without exposing private host", "must": ["Public subnet and EIP; IGW attached before create"]}},
+      "Properties": {"SubnetId": {"Ref": "PublicSubnet"}, "AllocationId": {"Fn::GetAtt": ["NatEip", "AllocationId"]}, "ConnectivityType": "public", "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-nat"}}]}
+    },
+    "PublicRouteTable": {"Type": "AWS::EC2::RouteTable", "Properties": {"VpcId": {"Ref": "Vpc"}, "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-public-rt"}}]}},
+    "PublicRoute": {"Type": "AWS::EC2::Route", "DependsOn": "IgwAttachment", "Properties": {"RouteTableId": {"Ref": "PublicRouteTable"}, "DestinationCidrBlock": "0.0.0.0/0", "GatewayId": {"Ref": "Igw"}}},
+    "PublicAssociation": {"Type": "AWS::EC2::SubnetRouteTableAssociation", "Properties": {"SubnetId": {"Ref": "PublicSubnet"}, "RouteTableId": {"Ref": "PublicRouteTable"}}},
+    "PrivateRouteTable": {"Type": "AWS::EC2::RouteTable", "Properties": {"VpcId": {"Ref": "Vpc"}, "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-private-rt"}}]}},
+    "PrivateRoute": {"Type": "AWS::EC2::Route", "Properties": {"RouteTableId": {"Ref": "PrivateRouteTable"}, "DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": {"Ref": "Nat"}}},
+    "PrivateAssociation": {"Type": "AWS::EC2::SubnetRouteTableAssociation", "Properties": {"SubnetId": {"Ref": "PrivateSubnet"}, "RouteTableId": {"Ref": "PrivateRouteTable"}}}
+  },
+  "Outputs": {
+    "VpcId": {"Description": "VPC", "Value": {"Ref": "Vpc"}},
+    "PublicSubnetId": {"Description": "Public subnet", "Value": {"Ref": "PublicSubnet"}},
+    "PrivateSubnetId": {"Description": "Private subnet", "Value": {"Ref": "PrivateSubnet"}},
+    "InternetGatewayId": {"Description": "IGW", "Value": {"Ref": "Igw"}},
+    "NatGatewayId": {"Description": "NAT", "Value": {"Ref": "Nat"}},
+    "PublicRouteTableId": {"Description": "Public RT", "Value": {"Ref": "PublicRouteTable"}},
+    "PrivateRouteTableId": {"Description": "Private RT", "Value": {"Ref": "PrivateRouteTable"}},
+    "DefaultSgId": {"Description": "VPC auto-created default group; never attached to lab EC2", "Value": {"Fn::GetAtt": ["Vpc", "DefaultSecurityGroup"]}}
+  }
+}

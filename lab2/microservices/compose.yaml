@@ -1,0 +1,20 @@
+name: nt548-lab2-app
+services:
+  catalog:
+    image: nt548-lab2/catalog:dev
+    build: {context: ., dockerfile: catalog/Dockerfile}
+    ports: ['127.0.0.1:18081:8080']
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  orders:
+    image: nt548-lab2/orders:dev
+    build: {context: ., dockerfile: orders/Dockerfile}
+    environment:
+      CATALOG_URL: http://catalog:8080
+    ports: ['127.0.0.1:18080:8080']
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      catalog: {condition: service_healthy}

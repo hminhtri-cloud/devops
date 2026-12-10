@@ -1,0 +1,8 @@
+{
+  "passed": 35,
+  "failed": 0,
+  "skipped": 7,
+  "parsing_errors": 0,
+  "resource_count": 18,
+  "checkov_version": "3.4.14"
+}

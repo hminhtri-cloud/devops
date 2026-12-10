@@ -1,0 +1,35 @@
+version: 0.2
+phases:
+  install:
+    runtime-versions:
+      python: '3.12'
+    commands:
+      # Separate environments: Checkov and Taskcat have incompatible dependency ranges.
+      - python -m venv .venv-ci
+      - .venv-ci/bin/python -m pip install -r requirements-ci.txt
+      - python -m venv .venv-taskcat
+      - .venv-taskcat/bin/python -m pip install -r requirements-taskcat.txt
+  pre_build:
+    commands:
+      - .venv-ci/bin/cfn-lint --non-zero-exit-code warning -t cloudformation/infra.yaml pipeline/pipeline.yaml bootstrap/state.yaml
+      - .venv-ci/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+      - .venv-ci/bin/python scripts/configure.py
+  build:
+    commands:
+      # Taskcat creates a temporary real stack, checks completion, then deletes it.
+      # No soft-fail and no --no-delete: deployment must stop on a failed test.
+      - .venv-taskcat/bin/taskcat test run --input-file .local/taskcat.yml --project-root . --output-directory taskcat_outputs --minimal-output
+  post_build:
+    commands:
+      # CodeBuild executes post_build even after a failed build: fail closed.
+      - test "$CODEBUILD_BUILD_SUCCEEDING" = "1"
+      - mkdir -p dist/reports
+      - cp cloudformation/infra.yaml dist/infra.yaml
+      - cp .local/template-config.json dist/template-config.json
+      - cp -R taskcat_outputs dist/reports/taskcat
+artifacts:
+  base-directory: dist
+  files:
+    - infra.yaml
+    - template-config.json
+    - reports/**/*

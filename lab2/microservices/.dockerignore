@@ -1,0 +1,6 @@
+test/
+coverage/
+reports/
+node_modules/
+.scannerwork/
+*.md

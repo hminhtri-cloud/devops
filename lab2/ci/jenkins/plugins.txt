@@ -1,0 +1,6 @@
+workflow-aggregator
+git
+credentials-binding
+sonar
+junit
+pipeline-stage-view

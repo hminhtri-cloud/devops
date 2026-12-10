@@ -1,0 +1,35 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Lab SSH isolation: admin /32 to bastion; bastion security-group identity to private host.",
+  "Metadata": {"AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@3"}},
+  "Parameters": {
+    "VpcId": {"Type": "AWS::EC2::VPC::Id"},
+    "AdminCidr": {"Type": "String", "AllowedPattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/32$"}
+  },
+  "Resources": {
+    "PublicSg": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Restrict Internet SSH to administrator", "must": ["Ingress TCP 22 from one /32 only"]}},
+      "Properties": {
+        "GroupDescription": "Bastion SSH from administrator only", "VpcId": {"Ref": "VpcId"},
+        "SecurityGroupIngress": [{"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "CidrIp": {"Ref": "AdminCidr"}, "Description": "Administrator only"}],
+        "SecurityGroupEgress": [{"IpProtocol": "-1", "CidrIp": "0.0.0.0/0", "Description": "Lab Internet and private SSH"}],
+        "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-public-sg"}}]
+      }
+    },
+    "PrivateSg": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Trust bastion group rather than public IP", "must": ["No ingress CIDR; TCP 22 only from PublicSg"]}},
+      "Properties": {
+        "GroupDescription": "Private SSH from bastion only", "VpcId": {"Ref": "VpcId"},
+        "SecurityGroupIngress": [{"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "SourceSecurityGroupId": {"Ref": "PublicSg"}, "Description": "Bastion only"}],
+        "SecurityGroupEgress": [{"IpProtocol": "-1", "CidrIp": "0.0.0.0/0", "Description": "Outbound Internet via NAT"}],
+        "Tags": [{"Key": "Name", "Value": {"Fn::Sub": "${AWS::StackName}-private-sg"}}]
+      }
+    }
+  },
+  "Outputs": {
+    "PublicSgId": {"Description": "Bastion SG", "Value": {"Fn::GetAtt": ["PublicSg", "GroupId"]}},
+    "PrivateSgId": {"Description": "Private SG", "Value": {"Fn::GetAtt": ["PrivateSg", "GroupId"]}}
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "NT548 Lab 1: modular network, security and EC2 nested stacks; private SSH only through bastion.",
+  "Metadata": {"AWSToolsMetrics": {"AWSAgentToolkit": "aws-cloudformation@3"}},
+  "Parameters": {
+    "AdminCidr": {"Type": "String", "AllowedPattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/32$", "Description": "Administrator public IPv4 /32"},
+    "PublicKey": {"Type": "String", "AllowedPattern": "^ssh-ed25519 .+$", "Description": "OpenSSH PUBLIC key only; never supply a private key"},
+    "InstanceType": {"Type": "String", "Default": "t3.micro", "AllowedValues": ["t3.micro", "t2.micro"]},
+    "AmiId": {"Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>", "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"}
+  },
+  "Resources": {
+    "Network": {
+      "Type": "AWS::CloudFormation::Stack",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Network lifecycle isolated from compute", "must": ["NAT in public subnet; private default route to NAT"]}},
+      "Properties": {"TemplateURL": "templates/network.json"}
+    },
+    "Security": {
+      "Type": "AWS::CloudFormation::Stack",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "Pass network identity rather than hardcode resource IDs", "must": ["SSH ingress remains single admin IP and bastion SG"]}},
+      "Properties": {"TemplateURL": "templates/security.json", "Parameters": {"VpcId": {"Fn::GetAtt": ["Network", "Outputs.VpcId"]}, "AdminCidr": {"Ref": "AdminCidr"}}}
+    },
+    "Compute": {
+      "Type": "AWS::CloudFormation::Stack",
+      "Metadata": {"com.aws.cloudformation.Context": {"why": "No IAM role creation needed in Academy", "must": ["Only bastion has public IP; require IMDSv2 and encrypted disks"]}},
+      "Properties": {
+        "TemplateURL": "templates/compute.json",
+        "Parameters": {
+          "PublicSubnetId": {"Fn::GetAtt": ["Network", "Outputs.PublicSubnetId"]},
+          "PrivateSubnetId": {"Fn::GetAtt": ["Network", "Outputs.PrivateSubnetId"]},
+          "PublicSgId": {"Fn::GetAtt": ["Security", "Outputs.PublicSgId"]},
+          "PrivateSgId": {"Fn::GetAtt": ["Security", "Outputs.PrivateSgId"]},
+          "PublicKey": {"Ref": "PublicKey"}, "InstanceType": {"Ref": "InstanceType"}, "AmiId": {"Ref": "AmiId"}
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "VpcId": {"Description": "Lab VPC", "Value": {"Fn::GetAtt": ["Network", "Outputs.VpcId"]}},
+    "PublicSubnetId": {"Description": "Public subnet", "Value": {"Fn::GetAtt": ["Network", "Outputs.PublicSubnetId"]}},
+    "PrivateSubnetId": {"Description": "Private subnet", "Value": {"Fn::GetAtt": ["Network", "Outputs.PrivateSubnetId"]}},
+    "InternetGatewayId": {"Description": "Internet gateway", "Value": {"Fn::GetAtt": ["Network", "Outputs.InternetGatewayId"]}},
+    "NatGatewayId": {"Description": "NAT gateway", "Value": {"Fn::GetAtt": ["Network", "Outputs.NatGatewayId"]}},
+    "PublicRouteTableId": {"Description": "Public route table", "Value": {"Fn::GetAtt": ["Network", "Outputs.PublicRouteTableId"]}},
+    "PrivateRouteTableId": {"Description": "Private route table", "Value": {"Fn::GetAtt": ["Network", "Outputs.PrivateRouteTableId"]}},
+    "DefaultSgId": {"Description": "Auto-created default SG, unused by both EC2", "Value": {"Fn::GetAtt": ["Network", "Outputs.DefaultSgId"]}},
+    "PublicSgId": {"Description": "Bastion security group", "Value": {"Fn::GetAtt": ["Security", "Outputs.PublicSgId"]}},
+    "PrivateSgId": {"Description": "Private security group", "Value": {"Fn::GetAtt": ["Security", "Outputs.PrivateSgId"]}},
+    "PublicInstanceId": {"Description": "Bastion instance", "Value": {"Fn::GetAtt": ["Compute", "Outputs.PublicInstanceId"]}},
+    "PrivateInstanceId": {"Description": "Private instance", "Value": {"Fn::GetAtt": ["Compute", "Outputs.PrivateInstanceId"]}},
+    "PublicIp": {"Description": "Bastion public IPv4", "Value": {"Fn::GetAtt": ["Compute", "Outputs.PublicIp"]}},
+    "PrivateIp": {"Description": "Private host IPv4", "Value": {"Fn::GetAtt": ["Compute", "Outputs.PrivateIp"]}},
+    "AdminCidr": {"Description": "Allowed SSH source", "Value": {"Ref": "AdminCidr"}}
+  }
+}

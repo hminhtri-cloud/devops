@@ -1,0 +1,36 @@
+
+> nt548-lab2-microservices@1.0.0 test:coverage
+> mkdir -p coverage reports && node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=junit --test-reporter-destination=reports/unit.xml --test-reporter=spec --test-reporter-destination=stdout test/*.test.mjs
+
+✔ catalog lists products and returns prices in integer cents (16.711875ms)
+✔ orders makes a real HTTP call to catalog and calculates total (4.970709ms)
+✔ unknown product returns 404 (3.495ms)
+✔ quantity must be an integer in the allowed range (8.994416ms)
+✔ rejects malformed JSON, null input, non-JSON content and oversized bodies (8.289541ms)
+✔ product input cannot inject a URL or path into the upstream request (7.529ms)
+✔ both services expose health/readiness and reject unsupported routes/methods (11.874292ms)
+✔ catalog failure, network failure and invalid pricing fail closed (5.314958ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141.798167
+ℹ start of coverage report
+ℹ ------------------------------------------------------------
+ℹ file        | line % | branch % | funcs % | uncovered lines
+ℹ ------------------------------------------------------------
+ℹ catalog     |        |          |         | 
+ℹ  server.mjs | 100.00 |    93.33 |  100.00 | 
+ℹ orders      |        |          |         | 
+ℹ  server.mjs | 100.00 |    97.06 |  100.00 | 
+ℹ shared      |        |          |         | 
+ℹ  http.mjs   |  84.85 |   100.00 |   66.67 | 29-33
+ℹ ------------------------------------------------------------
+ℹ all files   |  94.44 |    96.49 |   87.50 | 
+ℹ ------------------------------------------------------------
+ℹ end of coverage report
+(node:60099) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 end listeners added to [TestsStream]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)

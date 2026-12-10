@@ -1,0 +1,3 @@
+taskcat==0.9.58
+# Taskcat imports pkg_resources, removed in newer setuptools releases.
+setuptools==80.9.0

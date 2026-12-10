@@ -1,0 +1,12 @@
+/var/folders/m_/tg06vb0j3qjcbr1dt3c1g0y40000gn/T/opencode/lab2-taskcat/lib/python3.12/site-packages/taskcat/iam_policy/policy.py:6: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+ _            _             _   
+| |_ __ _ ___| | _____ __ _| |_ 
+| __/ _` / __| |/ / __/ _` | __|
+| || (_| \__ \   < (_| (_| | |_ 
+ \__\__,_|___/_|\_\___\__,_|\__|
+                                
+
+
+version 0.9.58
+[INFO   ] : Linting passed for file: /Users/huynhminhtri/Documents/hk5/devops/Labs/lab2/cloudformation/infra.yaml

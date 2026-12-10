@@ -1,0 +1,8 @@
+{
+  "tool": "kubeconform v0.7.0",
+  "image": "ghcr.io/yannh/kubeconform:v0.7.0",
+  "strict": true,
+  "file": "k8s/manifests.json",
+  "summary": {"resources": 5, "valid": 5, "invalid": 0, "errors": 0, "skipped": 0},
+  "runtimeDeployment": "NOT_EXECUTED: kubectl current-context is not set"
+}

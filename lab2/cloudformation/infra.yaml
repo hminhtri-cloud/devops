@@ -1,0 +1,206 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NT548 Lab2 - public bastion and private EC2 with NAT; SSH scoped to admin /32 and bastion identity.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+Parameters:
+  AdminCidr:
+    Type: String
+    Description: Current administrator public IPv4 with /32.
+    AllowedPattern: '^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/32$'
+  PublicKey:
+    Type: String
+    Description: OpenSSH public key only. Never supply a private key.
+    AllowedPattern: '^ssh-ed25519 .+$'
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro]
+Resources:
+  # NETWORK: one AZ minimizes lab cost; not a production HA architecture.
+  Vpc:
+    Type: AWS::EC2::VPC
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Independent VPC for this pipeline's workload, not the Lab1 VPC.
+        must: [Keep subnets disjoint and inside this VPC.]
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-vpc'}]
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Public bastion and NAT entry segment required by the assignment.
+        must: [Associate with route table that points to IGW.]
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-public'}]
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private host reaches Internet through NAT only.
+        must: [Never automatically assign public IPs.]
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-private'}]
+  Igw:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-igw'}]
+  IgwAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref Igw
+  NatEip:
+    Type: AWS::EC2::EIP
+    DependsOn: IgwAttachment
+    Properties: {Domain: vpc}
+  Nat:
+    Type: AWS::EC2::NatGateway
+    DependsOn: IgwAttachment
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private outbound Internet without exposing a private public IP.
+        must: [Public subnet plus EIP and attached IGW.]
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      AllocationId: !GetAtt NatEip.AllocationId
+      ConnectivityType: public
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-nat'}]
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-public-rt'}]
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Igw
+  PublicAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRouteTable
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-private-rt'}]
+  PrivateRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref Nat
+  PrivateAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      RouteTableId: !Ref PrivateRouteTable
+  # SECURITY: standalone egress rules prevent a mutual-SG dependency cycle.
+  PublicSg:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Restrict Internet SSH to administrator's single IPv4.
+        must: [Never open inbound SSH to 0.0.0.0/0.]
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Bastion SSH from administrator only
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr, Description: Administrator IPv4 only}
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS outbound}
+  PrivateSg:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Trust bastion SG identity, not any public CIDR.
+        must: [Only TCP22 from PublicSg; no CIDR ingress.]
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Private SSH from bastion only
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, SourceSecurityGroupId: !GetAtt PublicSg.GroupId, Description: Bastion only}
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS through NAT}
+  BastionSshEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !GetAtt PublicSg.GroupId
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      DestinationSecurityGroupId: !GetAtt PrivateSg.GroupId
+      Description: SSH to private host only
+  # COMPUTE: import a public key, private key stays on administrator's workstation.
+  KeyPair:
+    Type: AWS::EC2::KeyPair
+    Properties:
+      KeyName: !Sub '${AWS::StackName}-ssh'
+      PublicKeyMaterial: !Ref PublicKey
+  PublicInstance:
+    Type: AWS::EC2::Instance
+    DependsOn: [PublicAssociation, PublicRoute]
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Public bastion for the SSH hop to private host.
+        must: [PublicSg only; encrypted EBS; IMDSv2 required.]
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPair
+      Monitoring: true
+      EbsOptimized: true
+      NetworkInterfaces:
+        - {DeviceIndex: '0', AssociatePublicIpAddress: true, SubnetId: !Ref PublicSubnet, GroupSet: [!GetAtt PublicSg.GroupId]}
+      MetadataOptions: {HttpEndpoint: enabled, HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - {DeviceName: /dev/xvda, Ebs: {VolumeSize: 8, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}}
+      CreditSpecification: {CPUCredits: standard}
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-public-ec2'}]
+  PrivateInstance:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateAssociation, PrivateRoute]
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Private host proves NAT egress and bastion SSH.
+        must: [Never assign public IP; PrivateSg only; encrypted EBS and IMDSv2.]
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPair
+      Monitoring: true
+      EbsOptimized: true
+      NetworkInterfaces:
+        - {DeviceIndex: '0', AssociatePublicIpAddress: false, SubnetId: !Ref PrivateSubnet, GroupSet: [!GetAtt PrivateSg.GroupId]}
+      MetadataOptions: {HttpEndpoint: enabled, HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - {DeviceName: /dev/xvda, Ebs: {VolumeSize: 8, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}}
+      CreditSpecification: {CPUCredits: standard}
+      Tags: [{Key: Name, Value: !Sub '${AWS::StackName}-private-ec2'}]
+Outputs:
+  VpcId: {Description: Lab VPC, Value: !Ref Vpc}
+  DefaultSgId: {Description: Auto-created default group unused by EC2, Value: !GetAtt Vpc.DefaultSecurityGroup}
+  PublicInstanceId: {Description: Bastion instance, Value: !Ref PublicInstance}
+  PrivateInstanceId: {Description: Private instance, Value: !Ref PrivateInstance}
+  PublicIp: {Description: Bastion public IPv4, Value: !GetAtt PublicInstance.PublicIp}
+  PrivateIp: {Description: Private host IPv4, Value: !GetAtt PrivateInstance.PrivateIp}
+  NatEip: {Description: Expected private HTTPS egress IPv4, Value: !Ref NatEip}

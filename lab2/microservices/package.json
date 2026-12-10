@@ -1,0 +1,11 @@
+{
+  "name": "nt548-lab2-microservices",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:coverage": "mkdir -p coverage reports && node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=junit --test-reporter-destination=reports/unit.xml --test-reporter=spec --test-reporter-destination=stdout test/*.test.mjs"
+  }
+}
