@@ -1,29 +1,53 @@
-data "aws_availability_zones" "available" {
-  state = "available"
+locals {
+  name = "nt548-tf"
 }
-data "aws_ssm_parameter" "al2023" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
-}
+
 module "network" {
-  source            = "./modules/network"
-  name              = var.project
-  availability_zone = data.aws_availability_zones.available.names[0]
+  source = "./modules/network"
+
+  name              = local.name
+  availability_zone = var.availability_zone
 }
+
+module "nat" {
+  source = "./modules/nat"
+
+  name             = local.name
+  public_subnet_id = module.network.public_subnet_id
+
+  # Wait for the Internet Gateway attachment before creating the public NAT.
+  depends_on = [module.network]
+}
+
+module "routes" {
+  source = "./modules/routes"
+
+  name                = local.name
+  vpc_id              = module.network.vpc_id
+  public_subnet_id    = module.network.public_subnet_id
+  private_subnet_id   = module.network.private_subnet_id
+  internet_gateway_id = module.network.internet_gateway_id
+  nat_gateway_id      = module.nat.nat_gateway_id
+}
+
 module "security" {
-  source     = "./modules/security"
-  name       = var.project
+  source = "./modules/security"
+
+  name       = local.name
   vpc_id     = module.network.vpc_id
   admin_cidr = var.admin_cidr
 }
-module "compute" {
-  source            = "./modules/compute"
-  name              = var.project
-  ami_id            = data.aws_ssm_parameter.al2023.value
-  instance_type     = var.instance_type
-  public_key        = file(pathexpand(var.public_key_path))
-  public_subnet_id  = module.network.public_subnet_id
-  private_subnet_id = module.network.private_subnet_id
-  public_sg_id      = module.security.public_sg_id
-  private_sg_id     = module.security.private_sg_id
-  depends_on        = [module.network]
+
+module "ec2" {
+  source = "./modules/ec2"
+
+  name                      = local.name
+  key_name                  = var.key_name
+  instance_type             = var.instance_type
+  public_subnet_id          = module.network.public_subnet_id
+  private_subnet_id         = module.network.private_subnet_id
+  public_security_group_id  = module.security.public_security_group_id
+  private_security_group_id = module.security.private_security_group_id
+
+  depends_on = [module.routes]
 }
