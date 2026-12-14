@@ -1,20 +1,59 @@
-output "lab" {
-  description = "Identifiers for tests and SSH; contains no private key."
-  value = {
-    VpcId               = module.network.vpc_id
-    PublicSubnetId      = module.network.public_subnet_id
-    PrivateSubnetId     = module.network.private_subnet_id
-    InternetGatewayId   = module.network.igw_id
-    NatGatewayId        = module.network.nat_id
-    PublicRouteTableId  = module.network.public_route_table_id
-    PrivateRouteTableId = module.network.private_route_table_id
-    DefaultSgId         = module.network.default_security_group_id
-    PublicSgId          = module.security.public_sg_id
-    PrivateSgId         = module.security.private_sg_id
-    PublicInstanceId    = module.compute.public_instance_id
-    PrivateInstanceId   = module.compute.private_instance_id
-    PublicIp            = module.compute.public_ip
-    PrivateIp           = module.compute.private_ip
-    AdminCidr           = var.admin_cidr
-  }
+output "vpc_id" {
+  value = module.network.vpc_id
+}
+
+output "default_security_group_id" {
+  value = module.network.default_security_group_id
+}
+
+output "public_subnet_id" {
+  value = module.network.public_subnet_id
+}
+
+output "private_subnet_id" {
+  value = module.network.private_subnet_id
+}
+
+output "internet_gateway_id" {
+  value = module.network.internet_gateway_id
+}
+
+output "nat_gateway_id" {
+  value = module.nat.nat_gateway_id
+}
+
+output "nat_public_ip" {
+  value = module.nat.nat_public_ip
+}
+
+output "public_route_table_id" {
+  value = module.routes.public_route_table_id
+}
+
+output "private_route_table_id" {
+  value = module.routes.private_route_table_id
+}
+
+output "public_security_group_id" {
+  value = module.security.public_security_group_id
+}
+
+output "private_security_group_id" {
+  value = module.security.private_security_group_id
+}
+
+output "public_instance_id" {
+  value = module.ec2.public_instance_id
+}
+
+output "private_instance_id" {
+  value = module.ec2.private_instance_id
+}
+
+output "public_ip" {
+  value = module.ec2.public_ip
+}
+
+output "private_ip" {
+  value = module.ec2.private_ip
 }
