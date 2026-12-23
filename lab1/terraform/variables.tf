@@ -1,28 +1,32 @@
-variable "region" {
-  type    = string
-  default = "us-west-2"
-}
-variable "project" {
-  type    = string
-  default = "nt548-lab1-tf"
-}
-variable "admin_cidr" {
-  description = "Your current public IPv4 address with /32."
+variable "aws_region" {
   type        = string
+  description = "AWS region for the lab."
+  default     = "ap-southeast-2"
+}
+
+variable "availability_zone" {
+  type        = string
+  description = "One Availability Zone in the selected region."
+}
+
+variable "key_name" {
+  type        = string
+  description = "Name of an existing EC2 key pair in the selected region."
+}
+
+variable "admin_cidr" {
+  type        = string
+  description = "Public IPv4 address of the SSH client, with a /32 suffix."
+  nullable    = false
+
   validation {
     condition     = can(cidrnetmask(var.admin_cidr)) && can(regex("/32$", var.admin_cidr))
-    error_message = "admin_cidr must be a valid IPv4 /32, never 0.0.0.0/0."
+    error_message = "Enter one valid public IPv4 address with /32"
   }
 }
-variable "public_key_path" {
-  type    = string
-  default = "../.local/lab1.pub"
-}
+
 variable "instance_type" {
-  type    = string
-  default = "t3.micro"
-  validation {
-    condition     = contains(["t3.micro", "t2.micro"], var.instance_type)
-    error_message = "Use an x86_64 micro instance allowed by your Academy lab."
-  }
+  type        = string
+  description = "An x86_64 EC2 instance type."
+  default     = "t3.micro"
 }
