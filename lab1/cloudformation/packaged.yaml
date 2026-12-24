@@ -1,0 +1,188 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NT548 Lab 01 - public and private EC2 using nested stacks
+Parameters:
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: ap-southeast-2a
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: test
+  AdminCidr:
+    Type: String
+    Default: 1.55.46.211/32
+    AllowedPattern: 
+      ^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/32$
+    ConstraintDescription: Enter one valid IPv4 address with /32.
+  InstanceType:
+    Type: String
+    Default: t3.micro
+Resources:
+  NetworkStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: 
+        https://s3.ap-southeast-2.amazonaws.com/nt548-lab01-son-cfn/833afa6f148806730fe2c17ea882b574.template
+      Parameters:
+        ProjectName:
+          Ref: AWS::StackName
+        AvailabilityZone:
+          Ref: AvailabilityZone
+  NatStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: 
+        https://s3.ap-southeast-2.amazonaws.com/nt548-lab01-son-cfn/a50a7375dbb359e2f776e1b481dbf66f.template
+      Parameters:
+        ProjectName:
+          Ref: AWS::StackName
+        PublicSubnetId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.PublicSubnetId
+  RoutesStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: 
+        https://s3.ap-southeast-2.amazonaws.com/nt548-lab01-son-cfn/33a44484a20217bc26b7d119cc93d68a.template
+      Parameters:
+        ProjectName:
+          Ref: AWS::StackName
+        VpcId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.VpcId
+        PublicSubnetId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.PublicSubnetId
+        PrivateSubnetId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.PrivateSubnetId
+        InternetGatewayId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.InternetGatewayId
+        NatGatewayId:
+          Fn::GetAtt:
+          - NatStack
+          - Outputs.NatGatewayId
+  SecurityStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: 
+        https://s3.ap-southeast-2.amazonaws.com/nt548-lab01-son-cfn/41f697ffcda938bbb9599d48f23ebf5b.template
+      Parameters:
+        ProjectName:
+          Ref: AWS::StackName
+        VpcId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.VpcId
+        AdminCidr:
+          Ref: AdminCidr
+  Ec2Stack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: RoutesStack
+    Properties:
+      TemplateURL: 
+        https://s3.ap-southeast-2.amazonaws.com/nt548-lab01-son-cfn/365f404a39920463bfe68d889752f86f.template
+      Parameters:
+        ProjectName:
+          Ref: AWS::StackName
+        KeyName:
+          Ref: KeyName
+        InstanceType:
+          Ref: InstanceType
+        PublicSubnetId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.PublicSubnetId
+        PrivateSubnetId:
+          Fn::GetAtt:
+          - NetworkStack
+          - Outputs.PrivateSubnetId
+        PublicSecurityGroupId:
+          Fn::GetAtt:
+          - SecurityStack
+          - Outputs.PublicSecurityGroupId
+        PrivateSecurityGroupId:
+          Fn::GetAtt:
+          - SecurityStack
+          - Outputs.PrivateSecurityGroupId
+Outputs:
+  VpcId:
+    Value:
+      Fn::GetAtt:
+      - NetworkStack
+      - Outputs.VpcId
+  DefaultSecurityGroupId:
+    Value:
+      Fn::GetAtt:
+      - NetworkStack
+      - Outputs.DefaultSecurityGroupId
+  PublicSubnetId:
+    Value:
+      Fn::GetAtt:
+      - NetworkStack
+      - Outputs.PublicSubnetId
+  PrivateSubnetId:
+    Value:
+      Fn::GetAtt:
+      - NetworkStack
+      - Outputs.PrivateSubnetId
+  InternetGatewayId:
+    Value:
+      Fn::GetAtt:
+      - NetworkStack
+      - Outputs.InternetGatewayId
+  NatGatewayId:
+    Value:
+      Fn::GetAtt:
+      - NatStack
+      - Outputs.NatGatewayId
+  NatPublicIp:
+    Value:
+      Fn::GetAtt:
+      - NatStack
+      - Outputs.NatPublicIp
+  PublicRouteTableId:
+    Value:
+      Fn::GetAtt:
+      - RoutesStack
+      - Outputs.PublicRouteTableId
+  PrivateRouteTableId:
+    Value:
+      Fn::GetAtt:
+      - RoutesStack
+      - Outputs.PrivateRouteTableId
+  PublicSecurityGroupId:
+    Value:
+      Fn::GetAtt:
+      - SecurityStack
+      - Outputs.PublicSecurityGroupId
+  PrivateSecurityGroupId:
+    Value:
+      Fn::GetAtt:
+      - SecurityStack
+      - Outputs.PrivateSecurityGroupId
+  PublicInstanceId:
+    Value:
+      Fn::GetAtt:
+      - Ec2Stack
+      - Outputs.PublicInstanceId
+  PrivateInstanceId:
+    Value:
+      Fn::GetAtt:
+      - Ec2Stack
+      - Outputs.PrivateInstanceId
+  PublicIp:
+    Value:
+      Fn::GetAtt:
+      - Ec2Stack
+      - Outputs.PublicIp
+  PrivateIp:
+    Value:
+      Fn::GetAtt:
+      - Ec2Stack
+      - Outputs.PrivateIp
